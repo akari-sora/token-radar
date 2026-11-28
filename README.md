@@ -14,7 +14,7 @@ The model prices every category from the snapshot itself: each category's multip
 MAKEFUN_OUTPUT_DIR=out node main.ts --input <path-to-snapshot.json>
 ```
 
-This scores the snapshot, writes `out/board.json` and `out/data.js`, copies the dashboard and screenshots into `out/`, and writes `out/dossier.json` for the judge.
+This scores the snapshot, writes `out/board.json` and `out/data.js`, copies the dashboard and decodes the base64 screenshots into `out/`, and writes `out/dossier.json` for the judge.
 
 ---
 

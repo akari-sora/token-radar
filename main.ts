@@ -3,8 +3,9 @@
 // Reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>),
 // scores every pre-token protocol with the radar-2 model in lib/model.ts,
 // writes the ranked board to /output/board.json, writes the dashboard's data
-// beside the page as data.js, copies this repository's dashboard/ and
-// screenshots/ to /output, and writes /output/dossier.json with the vendored
+// beside the page as data.js, copies this repository's dashboard/ to /output
+// and decodes its base64 screenshots/ into /output/screenshots as real PNGs,
+// and writes /output/dossier.json with the vendored
 // make.fun library, which the scorer rebuilds to check the entry.
 //
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -67,7 +68,38 @@ function copyFiles(from: string, to: string): string[] {
 }
 
 const dashFiles = copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
-const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
+
+/**
+ * Screenshots are stored in the repo as base64 text (`1-board.png.b64`), so
+ * the entry stays text-only; the build decodes each one into a real PNG in
+ * /output/screenshots. A plain `.png` beside it is copied as-is and wins on
+ * a name collision, which keeps local runs simple.
+ */
+function writeScreenshots(from: string, to: string): string[] {
+  if (!existsSync(from)) return [];
+  mkdirSync(to, { recursive: true });
+  const written: string[] = [];
+  for (const name of readdirSync(from)) {
+    if (name.startsWith('.')) continue;
+    const path = join(from, name);
+    if (!statSync(path).isFile()) continue;
+    if (name.endsWith('.png.b64')) {
+      const outName = name.slice(0, -4);
+      writeFileSync(join(to, outName), Buffer.from(readFileSync(path, 'utf8').trim(), 'base64'));
+      written.push(outName);
+    }
+  }
+  for (const name of readdirSync(from)) {
+    if (name.startsWith('.') || !name.endsWith('.png')) continue;
+    const path = join(from, name);
+    if (!statSync(path).isFile()) continue;
+    copyFileSync(path, join(to, name));
+    if (!written.includes(name)) written.push(name);
+  }
+  return written;
+}
+
+const shots = writeScreenshots(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
   process.stderr.write(`token radar: screenshots/ holds ${shots.length} image${shots.length === 1 ? '' : 's'}: hand in 3, the board, a detail view and a filtered view\n`);
   process.exit(1);
